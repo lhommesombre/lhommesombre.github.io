@@ -59,6 +59,7 @@ async function api(action, payload = {}) {
 function initAuth() {
   const target = document.getElementById('app-view').classList.contains('hidden')
     ? 'login-gbtn' : 'gbtn';
+  if (target === 'login-gbtn') document.getElementById('login-view').classList.remove('hidden');
   if (!window.google || !google.accounts || !google.accounts.id) {
     setTimeout(initAuth, 200); return;
   }
@@ -237,7 +238,7 @@ async function loadDashboard() {
 function drawEstRepChart(entries, ex) {
   const points = entries.map(e => ({
     x: e.date,
-    y: e.sets.reduce((m, s) => Math.max(m, s.weight + s.reps / 10), 0),
+    y: e.sets.reduce((m, s) => Math.max(m, (s.weight != null ? s.weight : e.weight) + s.reps / 10), 0),
     label: e.sets.map(s => `${s.reps}x${s.weight}kg`).join(' ')
   }));
   renderLine('chart-est-rep', ex + ' - Est. 1RM (weight + reps/10)', points);
