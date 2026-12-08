@@ -85,7 +85,7 @@ function showFatal(msg) {
   el.textContent = msg; el.classList.add('error');
 }
 
-function startApp() {
+async function startApp() {
   sessionStorage.setItem('wt_token', state.token);
   document.getElementById('login-view').classList.add('hidden');
   document.getElementById('app-view').classList.remove('hidden');
@@ -95,7 +95,7 @@ function startApp() {
   document.getElementById('entry-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('meas-date').value = new Date().toISOString().slice(0, 10);
   addSetRow(3);
-  refreshExercises();
+  await refreshExercises();
   fillDashboardSelect();
   loadPrograms();
   loadMeasurements();
