@@ -86,6 +86,22 @@
         <div><label data-i18n="to">To</label><input type="date" id="journal-to"></div>
       </div>
       <div id="journal-count" class="count"></div>
+      <div id="edit-panel" class="edit-panel hidden">
+        <b data-i18n="editEntry">Edit entry</b>
+        <input type="hidden" id="edit-row">
+        <div class="grid">
+          <div><label data-i18n="date">Date</label><input type="date" id="edit-date"></div>
+          <div><label data-i18n="exercise">Exercise</label><select id="edit-exercise"></select></div>
+          <div><label data-i18n="setsHint">Sets (reps, comma separated)</label><input type="text" id="edit-sets" placeholder="10, 10, 9"></div>
+          <div><label data-i18n="weight">Weight (kg)</label><input type="number" id="edit-weight" step="0.5" min="0"></div>
+          <div><label data-i18n="tut">TUT (s)</label><input type="number" id="edit-tut" min="0"></div>
+          <div><label data-i18n="rest">Rest (s)</label><input type="number" id="edit-rest" min="0"></div>
+        </div>
+        <button id="edit-save" class="primary" data-i18n="save">Save</button>
+        <button id="edit-cancel" class="ghost" data-i18n="cancel">Cancel</button>
+        <button id="edit-delete" class="danger" data-i18n="delete">Delete</button>
+        <div id="edit-msg" class="msg"></div>
+      </div>
       <div class="tablewrap">
         <table id="journal-table">
           <thead>
@@ -97,6 +113,7 @@
               <th data-i18n="tutCol">TUT</th>
               <th data-i18n="restCol">Rest</th>
               <th data-i18n="volumeCol">Volume</th>
+              <th data-i18n="actions">Actions</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -118,10 +135,13 @@
             <option value="all" data-i18n="rall">All time</option>
           </select>
         </div>
+        <div><label data-i18n="filterWeight">Weight</label><select id="dash-weight"></select></div>
+        <div><label data-i18n="filterTut">TUT</label><select id="dash-tut"></select></div>
       </div>
       <canvas id="chart-reps" height="240"></canvas>
       <div id="dash-caption" class="caption"></div>
-      <canvas id="chart-volume" height="220"></canvas>
+      <h3 data-i18n="pieTitle">Volume by exercise</h3>
+      <canvas id="chart-pie" height="200"></canvas>
     </div>
   </section>
 
