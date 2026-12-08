@@ -1,7 +1,7 @@
 /* ==== CONFIG: fill these two after deployment ==== */
 const CONFIG = {
-  clientId: 'PASTE_YOUR_OAUTH_CLIENT_ID.apps.googleusercontent.com',
-  scriptUrl: 'https://script.google.com/macros/s/XXXXXXXX/exec'
+  clientId: '219406521266-o9skbf649f6p26q4sna9ve720jr4tmvg.apps.googleusercontent.com',
+  scriptUrl: 'https://script.google.com/macros/s/AKfycbxgKPbC7gL2IEHFuKwiDAhZ8Z5xBZ7trDT9ih4P8icKPlUhlpntU7dT6Gkp7bzluJRe/exec'
 };
 
 let state = {
