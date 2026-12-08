@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Workout Tracker</title>
 <link rel="stylesheet" href="style.css">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://accounts.google.com/gsi.client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -30,13 +30,15 @@
 <main id="app-view" class="hidden">
   <nav>
     <button class="tab active" data-tab="workout" data-i18n="tabWorkout">Workout</button>
+    <button class="tab" data-tab="journal" data-i18n="tabJournal">Journal</button>
     <button class="tab" data-tab="dashboard" data-i18n="tabDashboard">Dashboard</button>
     <button class="tab" data-tab="measurements" data-i18n="tabMeasurements">Measurements</button>
     <button class="tab" data-tab="program" data-i18n="tabProgram">Program</button>
   </nav>
 
   <div class="viewbox adminbar hidden" id="admin-bar">
-    <label><input type="checkbox" id="show-all-users"> <span data-i18n="showAll">Show all users' data</span></label>
+    <label for="user-scope" data-i18n="viewing">Viewing</label>
+    <select id="user-scope"></select>
   </div>
 
   <!-- WORKOUT TAB -->
@@ -54,7 +56,7 @@
         <button id="new-ex-save" data-i18n="add">Add</button>
       </div>
 
-      <div id="best-perf" class="best-perf"></div>
+      <div id="best-perf"></div>
 
       <div class="grid">
         <div><label data-i18n="date">Date</label><input type="date" id="entry-date"></div>
@@ -75,15 +77,51 @@
     </div>
   </section>
 
+  <!-- JOURNAL TAB -->
+  <section id="tab-journal" class="tabpane hidden">
+    <div class="card">
+      <div class="grid filters">
+        <div><label data-i18n="exercise">Exercise</label><select id="journal-ex"></select></div>
+        <div><label data-i18n="from">From</label><input type="date" id="journal-from"></div>
+        <div><label data-i18n="to">To</label><input type="date" id="journal-to"></div>
+      </div>
+      <div id="journal-count" class="count"></div>
+      <div class="tablewrap">
+        <table id="journal-table">
+          <thead>
+            <tr>
+              <th data-i18n="date">Date</th>
+              <th data-i18n="exercise">Exercise</th>
+              <th data-i18n="setsCol">Sets</th>
+              <th data-i18n="weightCol">Weight</th>
+              <th data-i18n="tutCol">TUT</th>
+              <th data-i18n="restCol">Rest</th>
+              <th data-i18n="volumeCol">Volume</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- DASHBOARD TAB -->
   <section id="tab-dashboard" class="tabpane hidden">
     <div class="card">
-      <label data-i18n="pickExercise">Exercise</label>
-      <select id="dash-ex-select"></select>
-      <div class="grid">
-        <div><canvas id="chart-est-rep" height="220"></canvas></div>
-        <div><canvas id="chart-volume" height="220"></canvas></div>
+      <div class="grid filters">
+        <div><label data-i18n="pickExercise">Exercise</label><select id="dash-ex-select"></select></div>
+        <div><label data-i18n="range">Range</label>
+          <select id="dash-range">
+            <option value="3" data-i18n="r3m">Last 3 months</option>
+            <option value="6" data-i18n="r6m">Last 6 months</option>
+            <option value="12" data-i18n="r12m">Last 12 months</option>
+            <option value="all" data-i18n="rall">All time</option>
+          </select>
+        </div>
       </div>
+      <canvas id="chart-reps" height="240"></canvas>
+      <div id="dash-caption" class="caption"></div>
+      <canvas id="chart-volume" height="220"></canvas>
     </div>
   </section>
 
