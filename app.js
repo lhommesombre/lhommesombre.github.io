@@ -5,33 +5,52 @@ const CONFIG = {
 };
 
 let state = {
-  token: null, user: null, exercises: [], favorites: [],
-  selectedExercise: null, lang: 'fr', charts: {}
+  token: null, user: null, users: [], exercises: [], favorites: [],
+  selectedExercise: null, lang: 'fr', charts: {}, scope: 'self',
+  history: []
 };
 
 /* ==== i18n ==== */
 const I18N = {
   en: {
     loginPrompt: 'Sign in with your Google account to continue.',
-    tabWorkout: 'Workout', tabDashboard: 'Dashboard', tabMeasurements: 'Measurements', tabProgram: 'Program',
+    tabWorkout: 'Workout', tabJournal: 'Journal', tabDashboard: 'Dashboard',
+    tabMeasurements: 'Measurements', tabProgram: 'Program',
     exercise: 'Exercise', favorite: 'Favorite', newExercise: 'New exercise', add: 'Add',
     date: 'Date', weight: 'Added weight (kg)', tut: 'Time under tension (s)', rest: 'Rest (s)',
     sets: 'Sets / reps', addSet: 'Add set', save: 'Save', saveNext: 'Save & next',
-    pickExercise: 'Exercise', metric: 'Metric', value: 'Value', showAll: "Show all users' data",
+    pickExercise: 'Exercise', metric: 'Metric', value: 'Value',
+    viewing: 'Viewing', viewingAll: 'All users', viewingMe: 'Me',
+    setsCol: 'Sets', weightCol: 'Weight (kg)', tutCol: 'TUT (s)', restCol: 'Rest (s)', volumeCol: 'Volume',
+    from: 'From', to: 'To', range: 'Range', r3m: 'Last 3 months', r6m: 'Last 6 months', r12m: 'Last 12 months', rall: 'All time',
     programName: 'Program name', programContent: 'Program',
-    saved: 'Saved', saveError: 'Save failed', bestPerf: 'Best performances',
-    noEx: 'Select an exercise', restHint: 'Rest default: last used for this exercise'
+    saved: 'Saved', bestPerf: 'Best performances (last 3 months)',
+    bestSets: 'Sets', bestTotal: 'Total reps', bestDetail: 'Session', noEx: 'Select an exercise',
+    anyWeight: 'Any weight', anyTut: 'Any TUT',
+    noEntries: 'No entries for these filters.',
+    allEx: 'All exercises',
+    recentLegend: 'orange = 3 most recent sessions', recordLegend: 'green = all-time best',
+    captionWeight: 'kg', captionTut: 's TUT', captionRest: 's rest'
   },
   fr: {
     loginPrompt: 'Connectez-vous avec votre compte Google pour continuer.',
-    tabWorkout: 'Séance', tabDashboard: 'Progrès', tabMeasurements: 'Mensurations', tabProgram: 'Programme',
+    tabWorkout: 'Séance', tabJournal: 'Journal', tabDashboard: 'Progrès',
+    tabMeasurements: 'Mensurations', tabProgram: 'Programme',
     exercise: 'Exercice', favorite: 'Favori', newExercise: 'Nouvel exercice', add: 'Ajouter',
     date: 'Date', weight: 'Poids ajouté (kg)', tut: 'Temps sous tension (s)', rest: 'Repos (s)',
     sets: 'Séries / reps', addSet: 'Ajouter une série', save: 'Enregistrer', saveNext: 'Enregistrer + suivant',
-    pickExercise: 'Exercice', metric: 'Mesure', value: 'Valeur', showAll: "Voir les données de tous les utilisateurs",
+    pickExercise: 'Exercice', metric: 'Mesure', value: 'Valeur',
+    viewing: 'Voir', viewingAll: 'Tous les utilisateurs', viewingMe: 'Moi',
+    setsCol: 'Séries', weightCol: 'Poids (kg)', tutCol: 'TUT (s)', restCol: 'Repos (s)', volumeCol: 'Volume',
+    from: 'Du', to: 'Au', range: 'Période', r3m: '3 derniers mois', r6m: '6 derniers mois', r12m: '12 derniers mois', rall: 'Tout',
     programName: 'Nom du programme', programContent: 'Programme',
-    saved: 'Enregistré', saveError: "Échec de l'enregistrement", bestPerf: 'Meilleures performances',
-    noEx: 'Choisissez un exercice', restHint: 'Repos par défaut : dernier utilisé pour cet exercice'
+    saved: 'Enregistré', bestPerf: 'Meilleures performances (3 derniers mois)',
+    bestSets: 'Séries', bestTotal: 'Total reps', bestDetail: 'Séance', noEx: 'Choisissez un exercice',
+    anyWeight: 'Tous poids', anyTut: 'Tous TUT',
+    noEntries: 'Aucune entrée pour ces filtres.',
+    allEx: 'Tous les exercices',
+    recentLegend: 'orange = 3 dernières séances', recordLegend: 'vert = record absolu',
+    captionWeight: 'kg', captionTut: 's TUT', captionRest: 's repos'
   }
 };
 function t(k) { return (I18N[state.lang] || I18N.en)[k] || I18N.en[k] || k; }
@@ -91,12 +110,24 @@ async function startApp() {
   document.getElementById('app-view').classList.remove('hidden');
   document.getElementById('user-name').textContent = state.user.name;
   document.getElementById('logout-btn').classList.remove('hidden');
-  if (state.user.role === 'admin') document.getElementById('admin-bar').classList.remove('hidden');
+  if (state.user.role === 'admin' && state.user.users) {
+    state.users = state.user.users;
+    const sel = document.getElementById('user-scope');
+    sel.innerHTML = '';
+    const mk = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; sel.appendChild(o); };
+    mk('self', t('viewingMe'));
+    mk('all', t('viewingAll'));
+    state.users.forEach(u => mk(u.email, u.name ? u.name + ' (' + u.email + ')' : u.email));
+    document.getElementById('admin-bar').classList.remove('hidden');
+  }
   document.getElementById('entry-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('meas-date').value = new Date().toISOString().slice(0, 10);
   addSetRow(3);
   await refreshExercises();
-  fillDashboardSelect();
+  fillSelect('dash-ex-select');
+  fillSelect('journal-ex', true);
+  fillDashboard();
+  fillJournal();
   loadPrograms();
   loadMeasurements();
 }
@@ -104,6 +135,11 @@ async function startApp() {
 function logout() {
   sessionStorage.removeItem('wt_token');
   location.reload();
+}
+
+/* scope = which user's data to display (self / all / an email) */
+function scopePayload() {
+  return { scope: state.scope };
 }
 
 /* ==== Exercise combobox ==== */
@@ -133,17 +169,60 @@ async function selectExercise(name) {
   document.getElementById('ex-search').value = name;
   document.getElementById('ex-list').classList.add('hidden');
   document.getElementById('fav-btn').innerHTML = (state.favorites.includes(name) ? '\u2605 ' : '\u2606 ') + t('favorite');
-  const d = await api('getExerciseContext', { exercise: name });
-  renderBestPerf(d.best, d.lastRest, d.history);
+  const d = await api('getExerciseContext', Object.assign({ exercise: name }, scopePayload()));
+  state.history = d.history;
+  renderBestPerf();
   document.getElementById('entry-rest').value = d.lastRest || '';
 }
-function renderBestPerf(best, lastRest, history) {
+function renderBestPerf() {
   const el = document.getElementById('best-perf');
-  if (!best || best.length === 0) { el.innerHTML = '<em>' + t('noEx') + '</em>'; return; }
-  let html = '<b>' + t('bestPerf') + ':</b><ul>';
-  best.forEach(b => { html += `<li>${b.reps} reps &rarr; <b>${b.weight}</b> kg (${b.date})</li>`; });
-  html += '</ul>';
+  const hist = state.history;
+  if (!state.selectedExercise || hist.length === 0) { el.innerHTML = '<em>' + t('noEx') + '</em>'; return; }
+
+  // keep current filter selections across re-renders
+  const prevW = el.querySelector('#bp-weight') ? el.querySelector('#bp-weight').value : '';
+  const prevT = el.querySelector('#bp-tut') ? el.querySelector('#bp-tut').value : '';
+
+  const weights = [...new Set(hist.map(e => e.weight))].sort((a, b) => a - b);
+  const tuts = [...new Set(hist.map(e => e.tut))].sort((a, b) => a - b);
+  const wFilter = prevW === '' ? null : Number(prevW);
+  const tFilter = prevT === '' ? null : Number(prevT);
+
+  const cutoff = monthsAgoDate(3);
+  const recent = hist.filter(e => e.date >= cutoff)
+                     .filter(e => wFilter === null || e.weight === wFilter)
+                     .filter(e => tFilter === null || e.tut === tFilter);
+  const bestBySets = {};
+  recent.forEach(e => {
+    const n = e.sets.length;
+    const total = e.sets.reduce((s, x) => s + x.reps, 0);
+    if (!bestBySets[n] || total > bestBySets[n].total) bestBySets[n] = { n, total, e };
+  });
+  const rows = Object.values(bestBySets).sort((a, b) => a.n - b.n);
+
+  const opts = (values, anyLabel, cur) => {
+    let s = `<option value="">${anyLabel}</option>`;
+    values.forEach(v => { s += `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${v}</option>`; });
+    return s;
+  };
+  let html = `<b>${t('bestPerf')}</b>
+    <div class="bp-filters">
+      <select id="bp-weight">${opts(weights, t('anyWeight'), prevW)}</select>
+      <select id="bp-tut">${opts(tuts, t('anyTut'), prevT)}</select>
+    </div>
+    <table class="bp-table"><thead><tr>
+      <th>${t('bestSets')}</th><th>${t('bestTotal')}</th><th>${t('bestDetail')}</th>
+      <th>${t('weightCol')}</th><th>${t('tutCol')}</th><th>${t('date')}</th>
+    </tr></thead><tbody>`;
+  rows.forEach(r => {
+    html += `<tr><td>${r.n}</td><td><b>${r.total}</b></td><td>${r.e.sets.map(s => s.reps).join(' x ')}</td>
+      <td>${r.e.weight}</td><td>${r.e.tut || ''}</td><td>${r.e.date}</td></tr>`;
+  });
+  if (rows.length === 0) html += `<tr><td colspan="6">${t('noEntries')}</td></tr>`;
+  html += '</tbody></table>';
   el.innerHTML = html;
+  el.querySelector('#bp-weight').onchange = renderBestPerf;
+  el.querySelector('#bp-tut').onchange = renderBestPerf;
 }
 document.getElementById('ex-search').addEventListener('input', e => renderExList(e.target.value));
 document.getElementById('ex-search').addEventListener('focus', e => renderExList(e.target.value));
@@ -167,6 +246,8 @@ document.getElementById('new-ex-save').onclick = async () => {
   document.getElementById('new-ex-row').classList.add('hidden');
   document.getElementById('new-ex-name').value = '';
   await refreshExercises();
+  fillSelect('dash-ex-select');
+  fillSelect('journal-ex', true);
   selectExercise(name);
 };
 
@@ -212,59 +293,147 @@ async function saveEntry(next) {
     addSetRow(3);
     document.getElementById('ex-search').value = '';
     state.selectedExercise = null;
+    state.history = [];
     document.getElementById('best-perf').innerHTML = '';
   }
-  fillDashboardSelect();
+  fillSelect('dash-ex-select');
+  fillSelect('journal-ex', true);
+  fillJournal();
 }
 document.getElementById('save-entry-btn').onclick = () => saveEntry(false);
 document.getElementById('save-next-btn').onclick = () => saveEntry(true);
 
-/* ==== Dashboard ==== */
-async function fillDashboardSelect() {
-  const sel = document.getElementById('dash-ex-select');
+/* ==== Shared: fill an exercise <select> ==== */
+function fillSelect(id, withAll = false) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
   sel.innerHTML = '';
-  state.exercises.forEach(e => {
-    const o = document.createElement('option'); o.textContent = e; sel.appendChild(o);
+  if (withAll) { const a = document.createElement('option'); a.value = ''; a.textContent = t('allEx'); sel.appendChild(a); }
+  state.exercises.forEach(e => { const o = document.createElement('option'); o.value = e; o.textContent = e; sel.appendChild(o); });
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+/* ==== Journal ==== */
+async function fillJournal() {
+  const ex = document.getElementById('journal-ex').value;
+  const from = document.getElementById('journal-from').value;
+  const to = document.getElementById('journal-to').value;
+  const p = Object.assign({ exercise: ex || null, from: from || null, to: to || null }, scopePayload());
+  const d = await api('getEntries', p);
+  const entries = d.entries.slice().reverse(); // newest first
+  const tbody = document.querySelector('#journal-table tbody');
+  tbody.innerHTML = '';
+  entries.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${e.date}</td><td>${e.exercise}</td>
+      <td>${e.sets.map(s => s.reps).join(' x ')}</td>
+      <td>${e.weight || ''}</td><td>${e.tut || ''}</td><td>${e.rest || ''}</td><td>${e.volume || ''}</td>`;
+    tbody.appendChild(tr);
   });
-  if (sel.options.length) loadDashboard();
+  document.getElementById('journal-count').textContent = entries.length + ' ' + (entries.length === 1 ? 'entry' : 'entries');
+}
+document.getElementById('journal-ex').onchange = fillJournal;
+document.getElementById('journal-from').onchange = fillJournal;
+document.getElementById('journal-to').onchange = fillJournal;
+
+/* ==== Dashboard ==== */
+function monthsAgoDate(n) {
+  const d = new Date(); d.setMonth(d.getMonth() - n);
+  return d.toISOString().slice(0, 10);
 }
 async function loadDashboard() {
   const ex = document.getElementById('dash-ex-select').value;
-  const all = document.getElementById('show-all-users').checked && state.user.role === 'admin';
-  const d = await api('getEntries', { exercise: ex, all });
-  drawEstRepChart(d.entries, ex);
-  drawVolumeChart(d.entries, ex);
+  if (!ex) return;
+  const rangeV = document.getElementById('dash-range').value;
+  const p = Object.assign({ exercise: ex }, scopePayload());
+  const d = await api('getEntries', p);
+  let entries = d.entries;
+  const cutoff = rangeV === 'all' ? null : monthsAgoDate(Number(rangeV));
+  const inRange = cutoff ? entries.filter(e => e.date >= cutoff) : entries;
+
+  // all-time best single set (any date) for the record marker
+  const record = entries.reduce((m, e) => Math.max(m, ...e.sets.map(s => s.reps)), 0);
+  drawRepsChart(inRange, ex, record);
+  drawVolumeChart(inRange, ex);
 }
-function drawEstRepChart(entries, ex) {
-  const points = entries.map(e => ({
-    x: e.date,
-    y: e.sets.reduce((m, s) => Math.max(m, (s.weight != null ? s.weight : e.weight) + s.reps / 10), 0),
-    label: e.sets.map(s => `${s.reps}x${s.weight}kg`).join(' ')
-  }));
-  renderLine('chart-est-rep', ex + ' - Est. 1RM (weight + reps/10)', points);
+function drawRepsChart(entries, ex, record) {
+  const ctx = document.getElementById('chart-reps').getContext('2d');
+  if (state.charts['chart-reps']) state.charts['chart-reps'].destroy();
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  const labels = [...new Set(entries.map(e => e.date))];
+  const maxSets = entries.reduce((m, e) => Math.max(m, e.sets.length), 0);
+  const last3 = entries.slice(-3);
+  const datasets = [];
+  for (let s = 0; s < maxSets; s++) {
+    const data = labels.map(date => {
+      const es = entries.filter(e => e.date === date);
+      const vals = es.map(e => {
+        const set = e.sets[s];
+        if (!set) return null;
+        return {
+          y: set.reps, entry: e,
+          recent: last3.includes(e),
+          isRecord: set.reps === record && record > 0
+        };
+      }).filter(v => v !== null);
+      return es.length === 0 ? null : vals[0];
+    });
+    datasets.push({
+      label: (state.lang === 'fr' ? 'Série ' : 'Set ') + (s + 1),
+      data,
+      borderColor: ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'][s % 6],
+      backgroundColor: '#fff',
+      pointBackgroundColor: labels.map(date => {
+        const v = data[labels.indexOf(date)];
+        if (!v) return '#94a3b8';
+        if (v.isRecord) return '#16a34a';
+        if (v.recent) return '#f97316';
+        return ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'][s % 6];
+      }),
+      pointRadius: 5, tension: 0.2
+    });
+  }
+  state.charts['chart-reps'] = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      scales: { x: { ticks: { maxRotation: 45 } } },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: items => items[0].label,
+            label: item => {
+              const v = item.raw;
+              if (!v) return '';
+              return ` ${v.y} reps - ${v.entry.weight || 0} ${t('captionWeight')} - ${v.entry.tut || 0} ${t('captionTut')}`;
+            }
+          }
+        }
+      }
+    }
+  });
+  document.getElementById('dash-caption').textContent =
+    `${t('recentLegend')} - ${t('recordLegend')} (${record})`;
 }
 function drawVolumeChart(entries, ex) {
+  const ctx = document.getElementById('chart-volume').getContext('2d');
+  if (state.charts['chart-volume']) state.charts['chart-volume'].destroy();
   const byDate = {};
   entries.forEach(e => {
     const v = e.sets.reduce((sum, s) => sum + s.reps * (s.weight || 0), 0);
     byDate[e.date] = (byDate[e.date] || 0) + v;
   });
   const points = Object.keys(byDate).sort().map(d => ({ x: d, y: byDate[d] }));
-  renderLine('chart-volume', ex + ' - Volume (kg)', points);
-}
-function renderLine(canvasId, label, points) {
-  const ctx = document.getElementById(canvasId).getContext('2d');
-  if (state.charts[canvasId]) state.charts[canvasId].destroy();
-  points.sort((a, b) => a.x.localeCompare(b.x));
-  state.charts[canvasId] = new Chart(ctx, {
+  state.charts['chart-volume'] = new Chart(ctx, {
     type: 'line',
     data: { labels: points.map(p => p.x),
-      datasets: [{ label, data: points.map(p => p.y), fill: false, tension: 0.2 }] },
+      datasets: [{ label: ex + ' - Volume (kg)', data: points.map(p => p.y), fill: false, tension: 0.2 }] },
     options: { scales: { x: { ticks: { maxRotation: 45 } } } }
   });
 }
 document.getElementById('dash-ex-select').onchange = loadDashboard;
-document.getElementById('show-all-users').onchange = loadDashboard;
+document.getElementById('dash-range').onchange = loadDashboard;
+async function fillDashboard() { await loadDashboard(); }
 
 /* ==== Measurements ==== */
 document.getElementById('save-meas-btn').onclick = async () => {
@@ -278,8 +447,7 @@ document.getElementById('save-meas-btn').onclick = async () => {
   loadMeasurements();
 };
 async function loadMeasurements() {
-  const all = document.getElementById('show-all-users').checked && state.user.role === 'admin';
-  const d = await api('getMeasurements', { all });
+  const d = await api('getMeasurements', scopePayload());
   const byMetric = {};
   d.measurements.forEach(m => {
     (byMetric[m.metric] = byMetric[m.metric] || []).push(m);
@@ -327,12 +495,22 @@ document.querySelectorAll('.tab').forEach(btn => {
     document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
     if (btn.dataset.tab === 'measurements') loadMeasurements();
     if (btn.dataset.tab === 'dashboard') loadDashboard();
+    if (btn.dataset.tab === 'journal') fillJournal();
+    if (btn.dataset.tab === 'workout' && state.selectedExercise) selectExercise(state.selectedExercise);
   };
 });
+document.getElementById('user-scope').onchange = async () => {
+  state.scope = document.getElementById('user-scope').value;
+  if (state.selectedExercise) await selectExercise(state.selectedExercise);
+  loadDashboard();
+  fillJournal();
+  loadMeasurements();
+};
 document.getElementById('lang-btn').onclick = () => {
   state.lang = state.lang === 'fr' ? 'en' : 'fr';
   localStorage.setItem('wt_lang', state.lang);
   applyI18n();
+  if (state.selectedExercise) renderBestPerf();
 };
 document.getElementById('logout-btn').onclick = logout;
 state.lang = localStorage.getItem('wt_lang') || 'fr';
