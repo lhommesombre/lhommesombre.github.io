@@ -357,65 +357,68 @@ async function loadDashboard() {
   drawVolumeChart(inRange, ex);
 }
 function drawRepsChart(entries, ex, record) {
-  const ctx = document.getElementById('chart-reps').getContext('2d');
-  if (state.charts['chart-reps']) state.charts['chart-reps'].destroy();
-  entries.sort((a, b) => a.date.localeCompare(b.date));
-  const labels = [...new Set(entries.map(e => e.date))];
-  const maxSets = entries.reduce((m, e) => Math.max(m, e.sets.length), 0);
-  const last3 = entries.slice(-3);
-  const datasets = [];
-  for (let s = 0; s < maxSets; s++) {
-    const data = labels.map(date => {
-      const es = entries.filter(e => e.date === date);
-      const vals = es.map(e => {
-        const set = e.sets[s];
-        if (!set) return null;
-        return {
-          y: set.reps, entry: e,
-          recent: last3.includes(e),
-          isRecord: set.reps === record && record > 0
-        };
-      }).filter(v => v !== null);
-      return es.length === 0 ? null : vals[0];
-    });
-    datasets.push({
-      label: (state.lang === 'fr' ? 'Série ' : 'Set ') + (s + 1),
-      data,
-      borderColor: ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'][s % 6],
-      backgroundColor: '#fff',
-      pointBackgroundColor: labels.map(date => {
-        const v = data[labels.indexOf(date)];
-        if (!v) return '#94a3b8';
-        if (v.isRecord) return '#16a34a';
-        if (v.recent) return '#f97316';
-        return ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'][s % 6];
-      }),
-      pointRadius: 5, tension: 0.2
-    });
-  }
-  state.charts['chart-reps'] = new Chart(ctx, {
-    type: 'line',
-    data: { labels, datasets },
-    options: {
-      scales: { x: { ticks: { maxRotation: 45 } } },
-      plugins: {
-        tooltip: {
-          callbacks: {
-            title: items => items[0].label,
-            label: item => {
-              const v = item.raw;
-              if (!v) return '';
-              return ` ${v.y} reps - ${v.entry.weight || 0} ${t('captionWeight')} - ${v.entry.tut || 0} ${t('captionTut')}`;
+  const cap = document.getElementById('dash-caption');
+  try {
+    if (typeof Chart === 'undefined') throw new Error('Chart.js library not loaded (cdn.jsdelivr.net blocked?)');
+    const ctx = document.getElementById('chart-reps').getContext('2d');
+    if (state.charts['chart-reps']) state.charts['chart-reps'].destroy();
+    entries.sort((a, b) => a.date.localeCompare(b.date));
+    const labels = [...new Set(entries.map(e => e.date))];
+    const maxSets = entries.reduce((m, e) => Math.max(m, e.sets.length), 0);
+    const last3 = entries.slice(-3);
+    const palette = ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'];
+    // per label: the first entry of that date (plotted), kept for tooltips
+    const meta = labels.map(date => entries.find(e => e.date === date));
+    const datasets = [];
+    for (let s = 0; s < maxSets; s++) {
+      const data = labels.map((date, i) => {
+        const e = meta[i];
+        const set = e && e.sets[s];
+        return set ? set.reps : null;
+      });
+      datasets.push({
+        label: (state.lang === 'fr' ? 'Série ' : 'Set ') + (s + 1),
+        data,
+        borderColor: palette[s % 6],
+        pointBackgroundColor: labels.map((date, i) => {
+          const e = meta[i];
+          const set = e && e.sets[s];
+          if (!set) return '#94a3b8';
+          if (record > 0 && set.reps === record) return '#16a34a';
+          if (last3.includes(e)) return '#f97316';
+          return palette[s % 6];
+        }),
+        pointRadius: 5, tension: 0.2
+      });
+    }
+    state.charts['chart-reps'] = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        scales: { x: { ticks: { maxRotation: 45 } } },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              title: items => items[0].label,
+              label: item => {
+                const e = meta[item.dataIndex];
+                if (!e) return '';
+                const set = e.sets[item.datasetIndex];
+                if (!set) return '';
+                return ` ${set.reps} reps - ${e.weight || 0} ${t('captionWeight')} - ${e.tut || 0} ${t('captionTut')}`;
+              }
             }
           }
         }
       }
-    }
-  });
-  document.getElementById('dash-caption').textContent =
-    `${t('recentLegend')} - ${t('recordLegend')} (${record})`;
+    });
+    cap.textContent = `${t('recentLegend')} - ${t('recordLegend')} (${record})`;
+  } catch (err) {
+    cap.textContent = 'Chart error: ' + err.message;
+  }
 }
 function drawVolumeChart(entries, ex) {
+  if (typeof Chart === 'undefined') return;
   const ctx = document.getElementById('chart-volume').getContext('2d');
   if (state.charts['chart-volume']) state.charts['chart-volume'].destroy();
   const byDate = {};
@@ -447,6 +450,7 @@ document.getElementById('save-meas-btn').onclick = async () => {
   loadMeasurements();
 };
 async function loadMeasurements() {
+  if (typeof Chart === 'undefined') return;
   const d = await api('getMeasurements', scopePayload());
   const byMetric = {};
   d.measurements.forEach(m => {
