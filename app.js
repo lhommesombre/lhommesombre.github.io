@@ -7,7 +7,7 @@ const CONFIG = {
 let state = {
   token: null, user: null, users: [], exercises: [], favorites: [],
   selectedExercise: null, lang: 'fr', charts: {}, scope: 'self',
-  history: []
+  history: [], journal: []
 };
 
 /* ==== i18n ==== */
@@ -29,6 +29,10 @@ const I18N = {
     anyWeight: 'Any weight', anyTut: 'Any TUT',
     noEntries: 'No entries for these filters.',
     allEx: 'All exercises',
+    filterWeight: 'Weight', filterTut: 'TUT', allWeights: 'All weights', allTuts: 'All TUT',
+    pieTitle: 'Volume by exercise', editEntry: 'Edit entry', setsHint: 'Sets (reps, comma separated)',
+    cancel: 'Cancel', delete: 'Delete', actions: 'Actions', editSaved: 'Entry updated',
+    confirmDelete: 'Delete this entry?', sessionLegend: 'session', anySession: 'All sessions',
     recentLegend: 'orange = 3 most recent sessions', recordLegend: 'green = all-time best',
     captionWeight: 'kg', captionTut: 's TUT', captionRest: 's rest'
   },
@@ -49,6 +53,10 @@ const I18N = {
     anyWeight: 'Tous poids', anyTut: 'Tous TUT',
     noEntries: 'Aucune entrée pour ces filtres.',
     allEx: 'Tous les exercices',
+    filterWeight: 'Poids', filterTut: 'TUT', allWeights: 'Tous poids', allTuts: 'Tous TUT',
+    pieTitle: 'Volume par exercice', editEntry: 'Modifier l\'entrée', setsHint: 'Séries (reps, séparées par des virgules)',
+    cancel: 'Annuler', delete: 'Supprimer', actions: 'Actions', editSaved: 'Entrée mise à jour',
+    confirmDelete: 'Supprimer cette entrée ?', sessionLegend: 'séance',
     recentLegend: 'orange = 3 dernières séances', recordLegend: 'vert = record absolu',
     captionWeight: 'kg', captionTut: 's TUT', captionRest: 's repos'
   }
@@ -321,13 +329,16 @@ async function fillJournal() {
   const p = Object.assign({ exercise: ex || null, from: from || null, to: to || null }, scopePayload());
   const d = await api('getEntries', p);
   const entries = d.entries.slice().reverse(); // newest first
+  state.journal = entries;
   const tbody = document.querySelector('#journal-table tbody');
   tbody.innerHTML = '';
   entries.forEach(e => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${e.date}</td><td>${e.exercise}</td>
       <td>${e.sets.map(s => s.reps).join(' x ')}</td>
-      <td>${e.weight || ''}</td><td>${e.tut || ''}</td><td>${e.rest || ''}</td><td>${e.volume || ''}</td>`;
+      <td>${e.weight || ''}</td><td>${e.tut || ''}</td><td>${e.rest || ''}</td><td>${e.volume || ''}</td>
+      <td><button class="ghost edit-btn">${t('editEntry').split(' ')[0]}</button></td>`;
+    tr.querySelector('.edit-btn').onclick = () => openEdit(e);
     tbody.appendChild(tr);
   });
   document.getElementById('journal-count').textContent = entries.length + ' ' + (entries.length === 1 ? 'entry' : 'entries');
@@ -335,6 +346,53 @@ async function fillJournal() {
 document.getElementById('journal-ex').onchange = fillJournal;
 document.getElementById('journal-from').onchange = fillJournal;
 document.getElementById('journal-to').onchange = fillJournal;
+
+/* ==== Journal edit / delete ==== */
+function openEdit(e) {
+  const p = document.getElementById('edit-panel');
+  document.getElementById('edit-row').value = e.row;
+  document.getElementById('edit-date').value = e.date;
+  fillSelect('edit-exercise');
+  document.getElementById('edit-exercise').value = e.exercise;
+  document.getElementById('edit-sets').value = e.sets.map(s => s.reps).join(', ');
+  document.getElementById('edit-weight').value = e.weight || 0;
+  document.getElementById('edit-tut').value = e.tut || 0;
+  document.getElementById('edit-rest').value = e.rest || 0;
+  document.getElementById('edit-msg').textContent = '';
+  p.classList.remove('hidden');
+  p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+document.getElementById('edit-cancel').onclick = () => document.getElementById('edit-panel').classList.add('hidden');
+document.getElementById('edit-save').onclick = async () => {
+  const sets = document.getElementById('edit-sets').value.split(',')
+    .map(s => parseInt(s.trim())).filter(n => n > 0)
+    .map(reps => ({ reps, weight: null }));
+  if (sets.length === 0) return;
+  await api('updateEntry', {
+    row: Number(document.getElementById('edit-row').value),
+    date: document.getElementById('edit-date').value,
+    exercise: document.getElementById('edit-exercise').value,
+    weight: parseFloat(document.getElementById('edit-weight').value) || 0,
+    tut: parseInt(document.getElementById('edit-tut').value) || 0,
+    rest: parseInt(document.getElementById('edit-rest').value) || 0,
+    sets
+  });
+  document.getElementById('edit-msg').textContent = t('editSaved');
+  document.getElementById('edit-panel').classList.add('hidden');
+  fillJournal();
+  fillSelect('dash-ex-select');
+  fillSelect('journal-ex', true);
+  loadDashboard();
+};
+document.getElementById('edit-delete').onclick = async () => {
+  if (!confirm(t('confirmDelete'))) return;
+  await api('deleteEntry', { row: Number(document.getElementById('edit-row').value) });
+  document.getElementById('edit-panel').classList.add('hidden');
+  fillJournal();
+  fillSelect('dash-ex-select');
+  fillSelect('journal-ex', true);
+  loadDashboard();
+};
 
 /* ==== Dashboard ==== */
 function monthsAgoDate(n) {
@@ -344,72 +402,66 @@ function monthsAgoDate(n) {
 async function loadDashboard() {
   const ex = document.getElementById('dash-ex-select').value;
   if (!ex) return;
-  const rangeV = document.getElementById('dash-range').value;
   const p = Object.assign({ exercise: ex }, scopePayload());
   const d = await api('getEntries', p);
-  let entries = d.entries;
+  const allEntries = d.entries;
+
+  // weight / TUT filter dropdowns (distinct values among this exercise's entries)
+  const fillFilter = (id, values, anyLabel) => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${anyLabel}</option>` +
+      values.map(v => `<option value="${v}">${v}</option>`).join('');
+    sel.value = values.map(String).includes(cur) ? cur : '';
+  };
+  fillFilter('dash-weight', [...new Set(allEntries.map(e => e.weight))].sort((a, b) => a - b), t('allWeights'));
+  fillFilter('dash-tut', [...new Set(allEntries.map(e => e.tut))].sort((a, b) => a - b), t('allTuts'));
+
+  const rangeV = document.getElementById('dash-range').value;
   const cutoff = rangeV === 'all' ? null : monthsAgoDate(Number(rangeV));
-  const inRange = cutoff ? entries.filter(e => e.date >= cutoff) : entries;
+  const wF = document.getElementById('dash-weight').value;
+  const tF = document.getElementById('dash-tut').value;
+  let entries = allEntries.filter(e => (!cutoff || e.date >= cutoff))
+                          .filter(e => wF === '' || e.weight === Number(wF))
+                          .filter(e => tF === '' || e.tut === Number(tF));
 
   // all-time best single set (any date) for the record marker
-  const record = entries.reduce((m, e) => Math.max(m, ...e.sets.map(s => s.reps)), 0);
-  drawRepsChart(inRange, ex, record);
-  drawVolumeChart(inRange, ex);
+  const record = allEntries.reduce((m, e) => Math.max(m, ...e.sets.map(s => s.reps)), 0);
+  drawRepsChart(entries, record);
+  drawPie(allEntries, cutoff);
 }
-function drawRepsChart(entries, ex, record) {
+document.getElementById('dash-weight').onchange = loadDashboard;
+document.getElementById('dash-tut').onchange = loadDashboard;
+function drawRepsChart(entries, record) {
   const cap = document.getElementById('dash-caption');
   try {
     if (typeof Chart === 'undefined') throw new Error('Chart.js library not loaded (cdn.jsdelivr.net blocked?)');
     const ctx = document.getElementById('chart-reps').getContext('2d');
     if (state.charts['chart-reps']) state.charts['chart-reps'].destroy();
     entries.sort((a, b) => a.date.localeCompare(b.date));
-    const labels = [...new Set(entries.map(e => e.date))];
     const maxSets = entries.reduce((m, e) => Math.max(m, e.sets.length), 0);
+    const labels = Array.from({ length: maxSets }, (_, i) => String(i + 1)); // x axis: set number
     const last3 = entries.slice(-3);
-    const palette = ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04'];
-    // per label: the first entry of that date (plotted), kept for tooltips
-    const meta = labels.map(date => entries.find(e => e.date === date));
-    const datasets = [];
-    for (let s = 0; s < maxSets; s++) {
-      const data = labels.map((date, i) => {
-        const e = meta[i];
-        const set = e && e.sets[s];
-        return set ? set.reps : null;
-      });
-      datasets.push({
-        label: (state.lang === 'fr' ? 'Série ' : 'Set ') + (s + 1),
+    const palette = ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04', '#dc2626', '#0d9488'];
+    const datasets = entries.map((e, i) => {
+      const data = Array.from({ length: maxSets }, (_, s) => (e.sets[s] ? e.sets[s].reps : null));
+      const isRecord = record > 0 && e.sets.some(s => s.reps === record);
+      const color = isRecord ? '#16a34a' : last3.includes(e) ? '#f97316' : palette[i % palette.length];
+      return {
+        label: `${e.date} - ${e.weight || 0}${t('captionWeight')} - ${e.tut || 0}${t('captionTut')}`,
         data,
-        borderColor: palette[s % 6],
-        pointBackgroundColor: labels.map((date, i) => {
-          const e = meta[i];
-          const set = e && e.sets[s];
-          if (!set) return '#94a3b8';
-          if (record > 0 && set.reps === record) return '#16a34a';
-          if (last3.includes(e)) return '#f97316';
-          return palette[s % 6];
-        }),
-        pointRadius: 5, tension: 0.2
-      });
-    }
+        borderColor: color,
+        pointBackgroundColor: color,
+        pointRadius: 4, tension: 0.15, fill: false
+      };
+    });
     state.charts['chart-reps'] = new Chart(ctx, {
       type: 'line',
       data: { labels, datasets },
       options: {
-        scales: { x: { ticks: { maxRotation: 45 } } },
-        plugins: {
-          tooltip: {
-            callbacks: {
-              title: items => items[0].label,
-              label: item => {
-                const e = meta[item.dataIndex];
-                if (!e) return '';
-                const set = e.sets[item.datasetIndex];
-                if (!set) return '';
-                return ` ${set.reps} reps - ${e.weight || 0} ${t('captionWeight')} - ${e.tut || 0} ${t('captionTut')}`;
-              }
-            }
-          }
-        }
+        scales: { x: { title: { display: true, text: state.lang === 'fr' ? 'Numéro de série' : 'Set number' } },
+                  y: { title: { display: true, text: 'Reps' }, beginAtZero: true } },
+        plugins: { legend: { labels: { boxWidth: 12 } } }
       }
     });
     cap.textContent = `${t('recentLegend')} - ${t('recordLegend')} (${record})`;
@@ -417,21 +469,22 @@ function drawRepsChart(entries, ex, record) {
     cap.textContent = 'Chart error: ' + err.message;
   }
 }
-function drawVolumeChart(entries, ex) {
+function drawPie(allEntries, cutoff) {
   if (typeof Chart === 'undefined') return;
-  const ctx = document.getElementById('chart-volume').getContext('2d');
-  if (state.charts['chart-volume']) state.charts['chart-volume'].destroy();
-  const byDate = {};
-  entries.forEach(e => {
-    const v = e.sets.reduce((sum, s) => sum + s.reps * (s.weight || 0), 0);
-    byDate[e.date] = (byDate[e.date] || 0) + v;
+  const ctx = document.getElementById('chart-pie').getContext('2d');
+  if (state.charts['chart-pie']) state.charts['chart-pie'].destroy();
+  const inRange = cutoff ? allEntries.filter(e => e.date >= cutoff) : allEntries;
+  const byEx = {};
+  inRange.forEach(e => {
+    const v = e.sets.reduce((s, x) => s + x.reps * (x.weight || 0), 0);
+    byEx[e.exercise] = (byEx[e.exercise] || 0) + v;
   });
-  const points = Object.keys(byDate).sort().map(d => ({ x: d, y: byDate[d] }));
-  state.charts['chart-volume'] = new Chart(ctx, {
-    type: 'line',
-    data: { labels: points.map(p => p.x),
-      datasets: [{ label: ex + ' - Volume (kg)', data: points.map(p => p.y), fill: false, tension: 0.2 }] },
-    options: { scales: { x: { ticks: { maxRotation: 45 } } } }
+  const labels = Object.keys(byEx).sort((a, b) => byEx[b] - byEx[a]);
+  const palette = ['#2563eb', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ca8a04', '#dc2626', '#0d9488', '#4f46e5', '#be185d'];
+  state.charts['chart-pie'] = new Chart(ctx, {
+    type: 'pie',
+    data: { labels, datasets: [{ data: labels.map(l => byEx[l]), backgroundColor: labels.map((_, i) => palette[i % palette.length]) }] },
+    options: { plugins: { legend: { position: 'right' } } }
   });
 }
 document.getElementById('dash-ex-select').onchange = loadDashboard;
