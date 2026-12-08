@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workout Tracker</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header>
+  <h1 id="app-title">Workout Tracker</h1>
+  <div class="header-right">
+    <button id="lang-btn" class="ghost">FR</button>
+    <div id="gbtn"></div>
+    <span id="user-name" class="user-name"></span>
+    <button id="logout-btn" class="ghost hidden">Sign out</button>
+  </div>
+</header>
+
+<!-- LOGIN VIEW -->
+<div id="login-view" class="center hidden">
+  <p data-i18n="loginPrompt">Sign in with your Google account to continue.</p>
+  <div id="login-gbtn"></div>
+</div>
+
+<!-- APP -->
+<main id="app-view" class="hidden">
+  <nav>
+    <button class="tab active" data-tab="workout" data-i18n="tabWorkout">Workout</button>
+    <button class="tab" data-tab="dashboard" data-i18n="tabDashboard">Dashboard</button>
+    <button class="tab" data-tab="measurements" data-i18n="tabMeasurements">Measurements</button>
+    <button class="tab" data-tab="program" data-i18n="tabProgram">Program</button>
+  </nav>
+
+  <div class="viewbox adminbar hidden" id="admin-bar">
+    <label><input type="checkbox" id="show-all-users"> <span data-i18n="showAll">Show all users' data</span></label>
+  </div>
+
+  <!-- WORKOUT TAB -->
+  <section id="tab-workout" class="tabpane">
+    <div class="card">
+      <label data-i18n="exercise">Exercise</label>
+      <div class="combobox">
+        <input id="ex-search" autocomplete="off" placeholder="Type to search...">
+        <div id="ex-list" class="ex-list hidden"></div>
+      </div>
+      <button id="fav-btn" class="ghost" title="Favorite">&#9734; <span data-i18n="favorite">Favorite</span></button>
+      <button id="new-ex-btn" class="ghost">+ <span data-i18n="newExercise">New exercise</span></button>
+      <div id="new-ex-row" class="hidden">
+        <input id="new-ex-name" placeholder="Exercise name">
+        <button id="new-ex-save" data-i18n="add">Add</button>
+      </div>
+
+      <div id="best-perf" class="best-perf"></div>
+
+      <div class="grid">
+        <div><label data-i18n="date">Date</label><input type="date" id="entry-date"></div>
+        <div><label data-i18n="weight">Added weight (kg)</label><input type="number" id="entry-weight" step="0.5" min="0"></div>
+        <div><label data-i18n="tut">Time under tension (s)</label><input type="number" id="entry-tut" min="0"></div>
+        <div><label data-i18n="rest">Rest (s)</label><input type="number" id="entry-rest" min="0"></div>
+      </div>
+
+      <label data-i18n="sets">Sets / reps</label>
+      <div id="sets-container"></div>
+      <button id="add-set-btn" class="ghost">+ <span data-i18n="addSet">Add set</span></button>
+
+      <div class="actions">
+        <button id="save-entry-btn" class="primary" data-i18n="save">Save</button>
+        <button id="save-next-btn" class="primary" data-i18n="saveNext">Save & next</button>
+      </div>
+      <div id="save-msg" class="msg"></div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD TAB -->
+  <section id="tab-dashboard" class="tabpane hidden">
+    <div class="card">
+      <label data-i18n="pickExercise">Exercise</label>
+      <select id="dash-ex-select"></select>
+      <div class="grid">
+        <div><canvas id="chart-est-rep" height="220"></canvas></div>
+        <div><canvas id="chart-volume" height="220"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MEASUREMENTS TAB -->
+  <section id="tab-measurements" class="tabpane hidden">
+    <div class="card">
+      <div class="grid">
+        <div><label data-i18n="date">Date</label><input type="date" id="meas-date"></div>
+        <div><label data-i18n="metric">Metric</label>
+          <select id="meas-metric">
+            <option value="weight">Body weight (kg)</option>
+            <option value="chest">Chest (cm)</option>
+            <option value="arm">Arm (cm)</option>
+            <option value="waist">Waist (cm)</option>
+            <option value="thigh">Thigh (cm)</option>
+            <option value="shoulders">Shoulders (cm)</option>
+          </select>
+        </div>
+        <div><label data-i18n="value">Value</label><input type="number" id="meas-value" step="0.1"></div>
+      </div>
+      <button id="save-meas-btn" class="primary" data-i18n="save">Save</button>
+      <div id="meas-msg" class="msg"></div>
+      <canvas id="chart-meas" height="260"></canvas>
+    </div>
+  </section>
+
+  <!-- PROGRAM TAB -->
+  <section id="tab-program" class="tabpane hidden">
+    <div class="card">
+      <label data-i18n="programName">Program name</label>
+      <input id="prog-name" placeholder="e.g. Push Pull Legs">
+      <label data-i18n="programContent">Program</label>
+      <textarea id="prog-content" rows="14" placeholder="Free text program."></textarea>
+      <button id="save-prog-btn" class="primary" data-i18n="save">Save</button>
+      <div id="prog-list"></div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
